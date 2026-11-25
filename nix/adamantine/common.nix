@@ -6,6 +6,7 @@
     cmake,
 
     arborx, adiak, caliper, p4est, trilinos-mpi, boost, openmpi, dealii,
+    adios2 ? null, enableAdios2 ? false,
 
     doCheck ? true,
 
@@ -31,7 +32,7 @@ stdenv.mkDerivation rec {
     trilinos-mpi
     boost
     dealii
-  ];
+  ] ++ lib.optionals enableAdios2 [ adios2 ];
 
   propagatedBuildInputs = [
     openmpi
@@ -40,7 +41,8 @@ stdenv.mkDerivation rec {
   cmakeFlags = [
     "-DADAMANTINE_ENABLE_ADIAK=ON"
     "-DADAMANTINE_ENABLE_CALIPER=ON"
-  ] ++ lib.optionals (doCheck) [
+  ] ++ lib.optionals enableAdios2 [ "-DADAMANTINE_ENABLE_ADIOS2=ON" ]
+    ++ lib.optionals (doCheck) [
     "-DADAMANTINE_ENABLE_TESTS=ON"
   ];
 

@@ -53,6 +53,13 @@
             src     = self;
           };
 
+          devel-adios2 = callPackage ./nix/adamantine/common.nix {
+            version = self.shortRev or self.dirtyShortRev;
+            src     = self;
+            adios2 = pkgs.adios2;
+            enableAdios2 = true;
+          };
+
           stable = v110;
 
           v110 = callPackage ./nix/adamantine/v1.1.0.nix {
@@ -72,6 +79,7 @@
 
     packages = rec {
       default = adamantine.versions.devel;
+      adamantine-adios2 = adamantine.versions.devel-adios2;
 
       inherit (derivations) adamantine;
     };
@@ -111,6 +119,16 @@
         LOCALE_ARCHIVE = pkgs.lib.optional (pkgs.stdenv.hostPlatform.isLinux) (
           "${pkgs.glibcLocales}/lib/locale/locale-archive"
         );
+      };
+
+      adios2 = pkgs.mkShell {
+        name = "adamantine-dev-adios2";
+        inputsFrom = [ self.outputs.packages.${system}.adamantine-adios2 ];
+        packages = with pkgs; [ git clang-tools ninja ]
+          ++ pkgs.lib.optionals (pkgs.stdenv.hostPlatform.isLinux) [ gdb cntr ];
+        hardeningDisable = [ "bindnow" "format" "fortify" "fortify3" "pic" "relro" "stackprotector" "strictoverflow" ];
+        LOCALE_ARCHIVE = pkgs.lib.optional (pkgs.stdenv.hostPlatform.isLinux)
+          "${pkgs.glibcLocales}/lib/locale/locale-archive";
       };
     };
   });
