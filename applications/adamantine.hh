@@ -1766,6 +1766,9 @@ run_ensemble(MPI_Comm const &global_communicator,
   std::string expt_file_prefix =
       post_processor_database.get<std::string>("filename_prefix") + ".expt";
   post_processor_expt_database.put("filename_prefix", expt_file_prefix);
+  post_processor_expt_database.put(
+      "adios2_visualization_output",
+      post_processor_database.get("adios2_visualization_output", false));
   post_processor_expt_database.put("thermal_output", true);
   std::unique_ptr<adamantine::PostProcessor<dim>> post_processor_expt;
   // PropertyTreeInput experiment.output_experiment_on_mesh

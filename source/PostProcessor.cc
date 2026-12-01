@@ -10,7 +10,15 @@
 #include <deal.II/grid/filtered_iterator.h>
 #include <deal.II/numerics/data_component_interpretation.h>
 
+#ifdef ADAMANTINE_WITH_ADIOS2
+#include <boost/property_tree/xml_parser.hpp>
+
+#include <charconv>
+#endif
+
 #include <fstream>
+#include <iomanip>
+#include <sstream>
 #include <unordered_map>
 
 namespace adamantine
@@ -47,6 +55,10 @@ PostProcessor<dim>::PostProcessor(MPI_Comm const &communicator,
   // PropertyTreeInput post_processor.output_dir
   _output_dir = database.get<std::string>("output_dir", "");
 
+  // PropertyTreeInput post_processor.adios2_visualization_output
+  _adios2_visualization_output =
+      database.get("adios2_visualization_output", false);
+
   // PropertyTreeInput post_processor.additional_output_refinement
   _additional_output_refinement =
       database.get<unsigned int>("additional_output_refinement", 0);
@@ -74,6 +86,10 @@ PostProcessor<dim>::PostProcessor(
         _filename_prefix + "_m" + std::to_string(ensemble_member_index);
   }
 
+  // PropertyTreeInput post_processor.adios2_visualization_output
+  _adios2_visualization_output =
+      database.get("adios2_visualization_output", false);
+
   // PropertyTreeInput post_processor.additional_output_refinement
   _additional_output_refinement =
       database.get<unsigned int>("additional_output_refinement", 0);
@@ -82,6 +98,9 @@ PostProcessor<dim>::PostProcessor(
 template <int dim>
 void PostProcessor<dim>::write_pvd() const
 {
+  if (_adios2_visualization_output)
+    return;
+
   unsigned int rank = dealii::Utilities::MPI::this_mpi_process(_communicator);
   if (rank == 0)
   {
@@ -266,6 +285,11 @@ void PostProcessor<dim>::write_pvtu(unsigned int time_step, double time)
   dealii::types::subdomain_id subdomain_id =
       dof_handler->get_triangulation().locally_owned_subdomain();
   _data_out.build_patches(_additional_output_refinement);
+  if (_adios2_visualization_output)
+  {
+    write_adios2_visualization(time_step, time);
+    return;
+  }
   std::string local_filename = _output_dir + _filename_prefix + "." +
                                dealii::Utilities::to_string(time_step) + "." +
                                dealii::Utilities::to_string(subdomain_id);
@@ -297,6 +321,181 @@ void PostProcessor<dim>::write_pvtu(unsigned int time_step, double time)
     _times_filenames.push_back(
         std::pair<double, std::string>(time, pvtu_filename));
   }
+}
+
+template <int dim>
+void PostProcessor<dim>::write_adios2_visualization(
+    [[maybe_unused]] unsigned int time_step, [[maybe_unused]] double time)
+{
+#ifdef ADAMANTINE_WITH_ADIOS2
+  // Reuse deal.II's VTU serialization to preserve its vertex ordering, tensor
+  // padding, and point/cell field associations. The XML is only an in-memory
+  // intermediate; BP contains typed arrays, not an opaque VTU payload.
+  dealii::DataOutBase::VtkFlags flags(time);
+  flags.compression_level = dealii::DataOutBase::CompressionLevel::plain_text;
+  _data_out.set_flags(flags);
+  std::stringstream xml;
+  xml << std::setprecision(std::numeric_limits<double>::max_digits10);
+  _data_out.write_vtu(xml);
+  _data_out.set_flags(dealii::DataOutBase::VtkFlags(time));
+  boost::property_tree::ptree tree;
+  boost::property_tree::read_xml(xml, tree);
+  auto const &piece = tree.get_child("VTKFile.UnstructuredGrid.Piece");
+  auto const n_points = piece.get<std::uint64_t>("<xmlattr>.NumberOfPoints");
+  auto const n_cells = piece.get<std::uint64_t>("<xmlattr>.NumberOfCells");
+
+  if (!_visualization_stream)
+    _visualization_stream =
+        std::make_unique<VisualizationStream>(_communicator);
+  auto &io = _visualization_stream->io;
+  auto define_variable = [&](auto value, std::string const &name,
+                             adios2::Dims const &count = adios2::Dims{})
+  {
+    using Value = decltype(value);
+    auto variable = io.template InquireVariable<Value>(name);
+    if (!variable)
+      variable = io.template DefineVariable<Value>(name, {}, {}, count);
+    else if (variable.ShapeID() == adios2::ShapeID::LocalArray)
+      variable.SetSelection({{}, count});
+    return variable;
+  };
+  std::string schema =
+      "<VTKFile type=\"UnstructuredGrid\" version=\"0.1\">"
+      "<UnstructuredGrid><Piece NumberOfPoints=\"NumberOfPoints\" "
+      "NumberOfCells=\"NumberOfCells\"><Points>"
+      "<DataArray Name=\"vertices\"/></Points><Cells>"
+      "<DataArray Name=\"connectivity\"/><DataArray Name=\"types\"/>"
+      "</Cells>";
+  // VTX uses legacy connectivity: each row begins with its vertex count.
+  std::vector<std::uint64_t> connectivity;
+  if (n_cells > 0)
+  {
+    for (auto const &entry : piece.get_child("Cells"))
+      if (entry.first == "DataArray" && entry.second.template get<std::string>(
+                                            "<xmlattr>.Name") == "connectivity")
+      {
+        std::istringstream values(entry.second.data());
+        for (std::uint64_t c = 0; c < n_cells; ++c)
+        {
+          connectivity.push_back(1u << dim);
+          for (unsigned int v = 0; v < (1u << dim); ++v)
+          {
+            std::uint64_t index;
+            values >> index;
+            connectivity.push_back(index);
+          }
+        }
+      }
+  }
+
+  std::string parse_error;
+  std::vector<std::pair<adios2::Variable<double>, std::vector<double>>> arrays;
+  auto prepare_array = [&](std::string const &name,
+                           boost::property_tree::ptree const &array,
+                           std::uint64_t count)
+  {
+    auto const components =
+        array.get<unsigned int>("<xmlattr>.NumberOfComponents", 1);
+    std::vector<double> data(count * components);
+    std::istringstream values(array.data());
+    std::string token;
+    for (std::size_t i = 0; i < data.size(); ++i)
+    {
+      if (values >> token)
+      {
+        auto const *end = token.data() + token.size();
+        auto const result = std::from_chars(token.data(), end, data[i]);
+        if (result.ec == std::errc{} && result.ptr == end)
+          continue;
+      }
+      parse_error = "Invalid or missing VTX value in " + name + " at index " +
+                    std::to_string(i);
+      return;
+    }
+    if (values >> token)
+    {
+      parse_error = "Too many VTX values in " + name;
+      return;
+    }
+    auto variable = define_variable(double{}, name, {count, components});
+    arrays.emplace_back(std::move(variable), std::move(data));
+  };
+  if (n_points > 0)
+    prepare_array("vertices", piece.get_child("Points.DataArray"), n_points);
+  for (std::string const association : {"PointData", "CellData"})
+  {
+    schema += "<" + association + ">";
+    if (association == "PointData")
+      schema += "<DataArray Name=\"TIME\">step</DataArray>";
+    auto const count = association == "PointData" ? n_points : n_cells;
+    if (auto entries = piece.get_child_optional(association);
+        count > 0 && entries)
+      for (auto const &entry : *entries)
+        if (entry.first == "DataArray")
+        {
+          auto const name =
+              entry.second.template get<std::string>("<xmlattr>.Name");
+          prepare_array(name, entry.second, count);
+          schema += "<DataArray Name=\"" + name + "\"/>";
+        }
+    schema += "</" + association + ">";
+  }
+  schema += "</Piece></UnstructuredGrid></VTKFile>";
+  // Use the field names from a rank that wrote mesh blocks. If the whole
+  // mesh is empty, rank zero provides the schema without fields.
+  auto const invalid_rank = std::numeric_limits<unsigned int>::max();
+  auto const rank = dealii::Utilities::MPI::this_mpi_process(_communicator);
+  unsigned int const candidates[] = {n_cells > 0 ? rank : invalid_rank,
+                                     parse_error.empty() ? invalid_rank : rank};
+  unsigned int selected[2];
+  dealii::Utilities::MPI::min(candidates, _communicator, selected);
+  auto const [schema_rank, error_rank] = selected;
+
+  // Report malformed arrays on all ranks before opening the collective file.
+  if (error_rank != invalid_rank)
+    throw std::runtime_error(dealii::Utilities::MPI::broadcast(
+        _communicator, parse_error, error_rank));
+  io.template DefineAttribute<std::string>(
+      "vtk.xml",
+      dealii::Utilities::MPI::broadcast(
+          _communicator, schema, schema_rank == invalid_rank ? 0 : schema_rank),
+      "", "/", true);
+  auto &engine = _visualization_stream->engine;
+  if (!engine)
+    engine =
+        io.Open(_output_dir + _filename_prefix + ".bp", adios2::Mode::Write);
+  engine.BeginStep();
+  auto put_local_count = [&](std::string const &name, auto value)
+  {
+    auto variable = io.template InquireVariable<decltype(value)>(name);
+    if (!variable)
+      variable = io.template DefineVariable<decltype(value)>(
+          name, {adios2::LocalValueDim});
+    engine.Put(variable, value, adios2::Mode::Sync);
+  };
+  put_local_count("NumberOfPoints", n_points);
+  put_local_count("NumberOfCells", n_cells);
+
+  // VTX expects one cell type and one time value for the entire output step.
+  auto types = define_variable(unsigned{}, "types");
+  auto step = define_variable(double{}, "step");
+  if (rank == 0)
+  {
+    engine.Put(types, static_cast<unsigned int>(dim == 2 ? 9 : 12),
+               adios2::Mode::Sync);
+    engine.Put(step, time, adios2::Mode::Sync);
+  }
+  if (n_cells > 0)
+  {
+    auto variable = define_variable(std::uint64_t{}, "connectivity",
+                                    {n_cells, (1u << dim) + 1});
+    engine.Put(variable, connectivity.data(), adios2::Mode::Sync);
+  }
+
+  for (auto &[variable, data] : arrays)
+    engine.Put(variable, data.data(), adios2::Mode::Sync);
+  engine.EndStep();
+#endif
 }
 } // namespace adamantine
 

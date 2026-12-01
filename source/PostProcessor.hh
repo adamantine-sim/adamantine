@@ -15,6 +15,11 @@
 
 #include <boost/property_tree/ptree.hpp>
 
+#ifdef ADAMANTINE_WITH_ADIOS2
+#include <adios2.h>
+#endif
+
+#include <memory>
 #include <unordered_map>
 
 namespace adamantine
@@ -33,8 +38,32 @@ public:
       std::vector<dealii::Vector<double>> &strain) const override;
 };
 
+#ifdef ADAMANTINE_WITH_ADIOS2
 /**
- * This class outputs the results using the vtu format.
+ * Helper struct to keep ADIOS2 engine alive during the entire simlation.
+ */
+struct VisualizationStream
+{
+  explicit VisualizationStream(MPI_Comm communicator)
+      : adios(communicator), io(adios.DeclareIO("visualization"))
+  {
+    io.SetEngine("BP5");
+  }
+
+  ~VisualizationStream()
+  {
+    if (engine)
+      engine.Close();
+  }
+
+  adios2::ADIOS adios;
+  adios2::IO io;
+  adios2::Engine engine;
+};
+#endif
+
+/**
+ * This class outputs results using VTU files or an ADIOS2 visualization series.
  */
 template <int dim>
 class PostProcessor
@@ -61,6 +90,10 @@ public:
                 dealii::DoFHandler<dim> &thermal_dof_handler,
                 dealii::DoFHandler<dim> &mechanical_dof_handler,
                 int ensemble_member_index = -1);
+  /**
+   * Close the visualization time series, if opened.
+   */
+  ~PostProcessor() = default;
 
   /**
    * Write the different vtu and pvtu files for a thermal problem.
@@ -160,9 +193,25 @@ private:
   void write_pvtu(unsigned int time_step, double time);
 
   /**
+   * Write the current patches as a step in the VTX-readable prefix.bp dataset.
+   * The mesh is written at every step; the dataset closes on destruction.
+   */
+  void write_adios2_visualization(unsigned int time_step, double time);
+
+  /**
    * MPI communicator.
    */
   MPI_Comm _communicator;
+#ifdef ADAMANTINE_WITH_ADIOS2
+  /**
+   * ADIOS2 stream.
+   */
+  std::unique_ptr<VisualizationStream> _visualization_stream;
+#endif
+  /**
+   * Flag is true if we output the results using ADIOS2 instead of VTU files.
+   */
+  bool _adios2_visualization_output;
   /**
    * Flag is true if we output the results of the thermal simulation.
    */

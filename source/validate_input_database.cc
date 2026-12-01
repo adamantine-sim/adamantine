@@ -376,6 +376,12 @@ void validate_input_database(boost::property_tree::ptree &database)
                    0,
                "The filename prefix for the postprocessor must be specified.");
 
+#ifndef ADAMANTINE_WITH_ADIOS2
+  ASSERT_THROW(
+      !database.get("post_processor.adios2_visualization_output", false),
+      "ADIOS2 visualization requires ADAMANTINE_ENABLE_ADIOS2=ON");
+#endif
+
   // Tree: refinement
   ASSERT_THROW(database.count("refinement") != 0,
                "A refinement section of the input file must exist.");

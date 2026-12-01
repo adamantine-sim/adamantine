@@ -32,6 +32,8 @@ endif()
 #### ADIOS2 ##################################################################
 option(ADAMANTINE_ENABLE_ADIOS2 "Build with ADIOS2 support" OFF)
 if (ADAMANTINE_ENABLE_ADIOS2)
+  enable_language(C)
+  find_package(MPI REQUIRED COMPONENTS C CXX)
   find_package(ADIOS2 REQUIRED)
   add_compile_definitions(ADAMANTINE_WITH_ADIOS2)
   message(STATUS "Found ADIOS2: ${ADIOS2_DIR}")
