@@ -18,6 +18,7 @@ list(APPEND
      test_mechanical_physics
      test_post_processor
      test_quaternion
+     test_raw_output
      test_scan_path
      test_thermal_operator
      test_thermal_operator_device

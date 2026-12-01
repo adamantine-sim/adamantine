@@ -55,6 +55,15 @@ BOOST_AUTO_TEST_CASE(expected_passes)
   BOOST_CHECK_THROW(validate_input_database(database), std::runtime_error);
 #endif
   database.get_child("post_processor").erase("adios2_visualization_output");
+  database.put("post_processor.adios2_raw_output", false);
+  BOOST_CHECK_NO_THROW(validate_input_database(database));
+  database.put("post_processor.adios2_raw_output", true);
+#ifdef ADAMANTINE_WITH_ADIOS2
+  BOOST_CHECK_NO_THROW(validate_input_database(database));
+#else
+  BOOST_CHECK_THROW(validate_input_database(database), std::runtime_error);
+#endif
+  database.get_child("post_processor").erase("adios2_raw_output");
 
   database.put("sources.beam_0.type", "gaussian");
   database.put("sources.beam_0.A", 1.0);

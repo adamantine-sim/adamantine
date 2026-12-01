@@ -1,4 +1,4 @@
-/* SPDX-FileCopyrightText: Copyright (c) 2021 - 2025, the adamantine authors.
+/* SPDX-FileCopyrightText: Copyright (c) 2021 - 2026, the adamantine authors.
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
@@ -380,6 +380,8 @@ void validate_input_database(boost::property_tree::ptree &database)
   ASSERT_THROW(
       !database.get("post_processor.adios2_visualization_output", false),
       "ADIOS2 visualization requires ADAMANTINE_ENABLE_ADIOS2=ON");
+  ASSERT_THROW(!database.get("post_processor.adios2_raw_output", false),
+               "ADIOS2 raw output requires ADAMANTINE_ENABLE_ADIOS2=ON");
 #endif
 
   // Tree: refinement

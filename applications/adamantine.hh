@@ -823,6 +823,7 @@ run(MPI_Comm const &communicator, boost::property_tree::ptree const &database,
         material_properties);
     heat_sources = thermal_physics->get_heat_sources();
     post_processor_database.put("thermal_output", true);
+    post_processor_database.put("thermal_quadrature", quadrature_type);
   }
 
   // PropertyTreeInput materials.initial_temperature
@@ -1753,6 +1754,7 @@ run_ensemble(MPI_Comm const &global_communicator,
 
     // For now we only output temperature
     post_processor_database.put("thermal_output", true);
+    post_processor_database.put("thermal_quadrature", quadrature_type);
     post_processor_ensemble.push_back(
         std::make_unique<adamantine::PostProcessor<dim>>(
             local_communicator, post_processor_database,
@@ -1770,6 +1772,7 @@ run_ensemble(MPI_Comm const &global_communicator,
       "adios2_visualization_output",
       post_processor_database.get("adios2_visualization_output", false));
   post_processor_expt_database.put("thermal_output", true);
+  post_processor_expt_database.put("thermal_quadrature", quadrature_type);
   std::unique_ptr<adamantine::PostProcessor<dim>> post_processor_expt;
   // PropertyTreeInput experiment.output_experiment_on_mesh
   bool const output_experiment_on_mesh =
