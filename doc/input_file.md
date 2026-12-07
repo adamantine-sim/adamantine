@@ -15,8 +15,22 @@ The following options are available:
 can be chosen simultaneously by separating them by comma (required)
 * **boundary\_X**: property tree describing the boundary condition of the faces with a boundary id of X (optional, <span style="color:green">since 1.1<span>)
 * **boundary\_X.type**: type of the boundary (required if the property tree boundary\_X is present)
+  In addition to the types listed above, an explicit `boundary_X` block can use
+  `displacement` to prescribe one or more displacement components. Specify at
+  most one mechanical type per boundary. If thermal physics is enabled, also
+  include a thermal type, for example `adiabatic,displacement`. `displacement`
+  is available <span style="color:green">since 1.2<span>.
+* **boundary\_X.displacement**: required when `boundary_X.type` includes
+  `displacement`. Set at least one component (`x` or `z` in 2D; `x`, `y` or `z`
+  in 3D) to a nonempty formula giving the displacement in meters. The formulas
+  can use the position (`x`, `z` in 2D; `x`, `y`, `z` in 3D) and the time `t`
+  in seconds. For example, `boundary.boundary_0.displacement.z` can be
+  `0.0001*t`. Unspecified components are not constrained by this condition.
+  Use an explicit boundary ID, not `boundary.type` or `printed_surface.type`.
 * **printed\_surface**: property tree describing the boundary condition of the surface being printed (optional, <span style="color:green">since 1.1<span>)
-* **printed\_surface.type**: type of the boundary (required if the property tree printed\_surface is present)
+* **printed\_surface.type**: type of the boundary (required if the property tree printed\_surface is present). 
+  This boundary condition is only applied to the thermal physics. The mechanical
+  physics is always `traction_free` on this boundary.
 
 ## discretization (required):
 * **thermal** (required if *physics.thermal* is true):
@@ -107,7 +121,7 @@ are refined (default value: 2)
 * **beam\_cutoff**: the cutoff value of the heat source terms above which beam-based refinement occurs (default value: 1e-15, <span style="color:red">removed in 1.1)
 * **coarsen\_after\_beam**: whether to coarsen cells where the beam has already passed (default value: false)
 * **time\_steps\_between\_refinement**: number of time steps after which the
-  refinement process is performed (default value: 2)
+  refinement process is performed (default value: 10)
 
 ## sources (required):
 * **n\_beams**: number of heat source beams (required)
