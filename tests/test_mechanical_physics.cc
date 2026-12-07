@@ -671,8 +671,9 @@ run_eshelby(std::vector<dealii::Point<dim>> pts, unsigned int refinement_cycles)
 
   std::vector<bool> has_melted(triangulation.n_active_cells(), false);
 
+  std::vector<std::shared_ptr<adamantine::BodyForce<3>>> const body_forces;
   mechanical_physics.setup_dofs(thermal_physics.get_dof_handler(), temperature,
-                                has_melted, true);
+                                has_melted, true, body_forces);
 
   auto solution = mechanical_physics.solve();
 
@@ -777,7 +778,8 @@ BOOST_AUTO_TEST_CASE(elastoplastic_radial_return)
                                 dealii::MemorySpace::Host>
       mechanical_physics(communicator, 1, geometry, boundary,
                          material_properties, no_reference_temperatures);
-  mechanical_physics.setup_dofs();
+  std::vector<std::shared_ptr<adamantine::BodyForce<3>>> const body_forces;
+  mechanical_physics.setup_dofs(body_forces);
 
   double constexpr lambda = 2.;
   auto check_constitutive_tangent =
@@ -1276,8 +1278,9 @@ BOOST_AUTO_TEST_CASE(thermoelastic_stress_uniform_heating)
                                 dealii::MemorySpace::Host>
       mechanical_physics(communicator, 1, geometry, boundary,
                          material_properties, reference_temperatures);
+  std::vector<std::shared_ptr<adamantine::BodyForce<3>>> const body_forces;
   mechanical_physics.setup_dofs(thermal_dof_handler, temperature, has_melted,
-                                true);
+                                true, body_forces);
   auto displacement = mechanical_physics.solve();
   BOOST_CHECK_SMALL(displacement.l2_norm(), 1.e-12);
 
@@ -1390,8 +1393,9 @@ BOOST_AUTO_TEST_CASE(thermoelastoplastic_radial_return)
                                 dealii::MemorySpace::Host>
       mechanical_physics(communicator, 1, geometry, boundary,
                          material_properties, reference_temperatures);
+  std::vector<std::shared_ptr<adamantine::BodyForce<3>>> const body_forces;
   mechanical_physics.setup_dofs(thermal_dof_handler, temperature, has_melted,
-                                true);
+                                true, body_forces);
   auto displacement = mechanical_physics.solve();
   BOOST_CHECK_SMALL(displacement.l2_norm(), 1.e-12);
 

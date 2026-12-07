@@ -77,8 +77,7 @@ public:
    * MechanicalOperator.
    */
   void
-  setup_dofs(std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces =
-                 std::vector<std::shared_ptr<BodyForce<dim>>>());
+  setup_dofs(std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces);
 
   /**
    * Same as above when solving a thermo-mechanical problem.
@@ -88,8 +87,7 @@ public:
       dealii::LA::distributed::Vector<double, dealii::MemorySpace::Host> const
           &temperature,
       std::vector<bool> const &has_melted, bool rebuild_matrix,
-      std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces =
-          std::vector<std::shared_ptr<BodyForce<dim>>>());
+      std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces);
 
   /**
    * Recompute the right-hand-side.
