@@ -317,10 +317,6 @@ private:
    */
   std::vector<bool> _has_melted;
   /**
-   * Whether to include a gravitional body force in the calculation.
-   */
-  bool _include_gravity;
-  /**
    * Whether all mechanical material has an infinite elastic limit.
    */
   bool _is_purely_elastic;
