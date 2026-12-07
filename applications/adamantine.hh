@@ -933,12 +933,25 @@ run(MPI_Comm const &communicator, boost::property_tree::ptree const &database,
     }
   }
 
+  // Get optional body forces property tree
+  boost::optional<boost::property_tree::ptree const &>
+      body_force_optional_database = database.get_child_optional("body_forces");
+  std::vector<std::shared_ptr<adamantine::BodyForce<dim>>> body_forces;
   if (use_mechanical_physics)
   {
     // We currently do not support restarting the mechanical simulation.
     adamantine::ASSERT_THROW(
         restart == false,
         "Mechanical simulation cannot be restarted from a file");
+    // PropertyTreeInput body_forces.gravity
+    if (body_force_optional_database &&
+        body_force_optional_database->get<bool>("gravity"))
+    {
+      auto gravity_force = std::make_shared<adamantine::GravityForce<
+          dim, n_materials, p_order, MaterialStates, MemorySpaceType>>(
+          material_properties);
+      body_forces.push_back(gravity_force);
+    }
     if (use_thermal_physics)
     {
       // Thermo-mechanical simulation
@@ -948,12 +961,12 @@ run(MPI_Comm const &communicator, boost::property_tree::ptree const &database,
                                        dealii::VectorOperation::insert);
       mechanical_physics->setup_dofs(
           thermal_physics->get_dof_handler(), temperature_host,
-          thermal_physics->get_has_melted_vector(), true);
+          thermal_physics->get_has_melted_vector(), true, body_forces);
     }
     else
     {
       // Mechanical only simulation
-      mechanical_physics->setup_dofs();
+      mechanical_physics->setup_dofs(body_forces);
     }
     displacement = mechanical_physics->solve(0.);
   }
@@ -1312,7 +1325,7 @@ run(MPI_Comm const &communicator, boost::property_tree::ptree const &database,
           mechanical_physics->setup_dofs(
               thermal_physics->get_dof_handler(), temperature_host,
               thermal_physics->get_has_melted_vector(),
-              rebuild_mechanical_matrix);
+              rebuild_mechanical_matrix, body_forces);
           // We only output the number of dofs if the mesh was modified or if
           // material was deposited.
           if ((rank == 0) && (verbose_output == true) &&
@@ -1329,7 +1342,7 @@ run(MPI_Comm const &communicator, boost::property_tree::ptree const &database,
         {
           if (rebuild_mechanical_matrix)
           {
-            mechanical_physics->setup_dofs();
+            mechanical_physics->setup_dofs(body_forces);
             if ((rank == 0) && (verbose_output == true))
             {
               std::cout << "n_time_step: " << n_time_step << " time: " << time
