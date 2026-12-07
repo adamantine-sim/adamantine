@@ -419,7 +419,10 @@ int main(int argc, char *argv[])
       adiak::value("MemorySpace", "Host");
 #endif
 
-    std::tuple<int, int, int> template_parameters(dim, n_materials, p_order);
+    // If we have more than one material, use -1 as template parametes
+    int const material_template_parameter = n_materials > 1 ? -1 : n_materials;
+    std::tuple<int, int, int> template_parameters(
+        dim, material_template_parameter, p_order);
 
     if (ensemble_calc)
     {
