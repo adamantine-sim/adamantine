@@ -17,7 +17,7 @@
 #include <deal.II/hp/fe_values.h>
 #include <deal.II/hp/q_collection.h>
 #include <deal.II/lac/affine_constraints.h>
-#if DEAL_II_VERSION_GTE(9, 7, 0) && defined(DEAL_II_TRILINOS_WITH_TPETRA)
+#if defined(DEAL_II_TRILINOS_WITH_TPETRA)
 #include <deal.II/lac/affine_constraints.templates.h>
 #endif
 #include <deal.II/lac/full_matrix.h>
@@ -412,7 +412,7 @@ void MechanicalOperator<dim, n_materials, p_order, MaterialStates,
 
 // Constant modes reduce cg iterations by 40%.
 // FIXME: With Tpetra, we run into a level 0 scratch memory issue on Frontier.
-#if DEAL_II_VERSION_GTE(9, 7, 0) && defined(DEAL_II_TRILINOS_WITH_TPETRA)
+#if defined(DEAL_II_TRILINOS_WITH_TPETRA)
   _preconditioner.clear();
   _preconditioner.initialize(_system_matrix);
 
@@ -422,9 +422,8 @@ void MechanicalOperator<dim, n_materials, p_order, MaterialStates,
   auto const component_mask =
       _dof_handler->get_fe_collection().component_mask(displacement_components);
 
-  std::vector<std::vector<bool>> constant_modes;
-  dealii::DoFTools::extract_constant_modes(*_dof_handler, component_mask,
-                                           constant_modes);
+  std::vector<std::vector<bool>> const constant_modes =
+      dealii::DoFTools::extract_constant_modes(*_dof_handler, component_mask);
 
   typename TrilinosPreconditionerType::AdditionalData amg_data;
   amg_data.constant_modes = constant_modes;

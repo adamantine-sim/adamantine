@@ -31,10 +31,10 @@
 #include <deal.II/base/symmetric_tensor.h>
 #include <deal.II/base/types.h>
 #include <deal.II/distributed/cell_data_transfer.templates.h>
-#include <deal.II/distributed/solution_transfer.h>
 #include <deal.II/grid/filtered_iterator.h>
 #include <deal.II/grid/grid_refinement.h>
-#if DEAL_II_VERSION_GTE(9, 7, 0) && defined(DEAL_II_TRILINOS_WITH_TPETRA)
+#include <deal.II/numerics/solution_transfer.h>
+#if defined(DEAL_II_TRILINOS_WITH_TPETRA)
 #include <deal.II/lac/trilinos_tpetra_sparse_matrix.h>
 #else
 #include <deal.II/lac/trilinos_sparse_matrix.h>
@@ -343,11 +343,7 @@ void refine_and_transfer(
   thermal_physics->set_state_to_material_properties();
 
   // Transfer of the solution
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   dealii::SolutionTransfer<
-#else
-  dealii::parallel::distributed::SolutionTransfer<
-#endif
       dim, dealii::LA::distributed::Vector<double, dealii::MemorySpace::Host>>
       solution_transfer(dof_handler);
 

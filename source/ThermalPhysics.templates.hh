@@ -18,7 +18,6 @@
 #include <deal.II/base/index_set.h>
 #include <deal.II/base/quadrature_lib.h>
 #include <deal.II/distributed/cell_data_transfer.templates.h>
-#include <deal.II/distributed/solution_transfer.h>
 #include <deal.II/dofs/dof_tools.h>
 #include <deal.II/fe/fe_nothing.h>
 #include <deal.II/fe/fe_q.h>
@@ -29,6 +28,7 @@
 #include <deal.II/lac/read_write_vector.h>
 #include <deal.II/lac/solver_gmres.h>
 #include <deal.II/lac/vector_operation.h>
+#include <deal.II/numerics/solution_transfer.h>
 
 #ifdef ADAMANTINE_WITH_CALIPER
 #include <caliper/cali.h>
@@ -1068,11 +1068,7 @@ void ThermalPhysics<dim, n_materials, p_order, fe_degree, MaterialStates,
   get_state_from_material_properties();
 
   // Deserialize the temperature
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   dealii::SolutionTransfer<
-#else
-  dealii::parallel::distributed::SolutionTransfer<
-#endif
       dim, dealii::LA::distributed::Vector<double, dealii::MemorySpace::Host>>
       solution_transfer(_dof_handler);
   initialize_dof_vector(0., temperature);
@@ -1180,11 +1176,7 @@ void ThermalPhysics<dim, n_materials, p_order, fe_degree, MaterialStates,
     ghosted_temperature = temperature_host;
   }
   ghosted_temperature.update_ghost_values();
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   dealii::SolutionTransfer<
-#else
-  dealii::parallel::distributed::SolutionTransfer<
-#endif
       dim, dealii::LA::distributed::Vector<double, dealii::MemorySpace::Host>>
       solution_transfer(_dof_handler);
   solution_transfer.prepare_for_serialization(ghosted_temperature);
