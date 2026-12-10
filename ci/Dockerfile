@@ -181,8 +181,8 @@ RUN export ARBORX_HASH=e026f8237dbd0aaf2ddf2e3bf0e492071db854a2 && \
     rm -rf ${ARBORX_SOURCE_DIR}
 ENV ARBORX_DIR=${INSTALL_DIR}/arborx
 
-# Install deal.II 9.6.2
-RUN export DEAL_II_VERSION=9.6.2 && \
+# Install deal.II 9.8.0
+RUN export DEAL_II_VERSION=9.8.0 && \
     export DEAL_II_URL=https://github.com/dealii/dealii/releases/download/v${DEAL_II_VERSION}/dealii-${DEAL_II_VERSION}.tar.gz && \
     export DEAL_II_ARCHIVE=${ARCHIVE_DIR}/dealii.tar.gz && \
     export DEAL_II_SOURCE_DIR=${SOURCE_DIR}/dealii && \

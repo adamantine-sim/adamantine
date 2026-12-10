@@ -434,12 +434,7 @@ void MechanicalPhysics<dim, n_materials, p_order, MaterialStates,
       dealii::DoFTools::extract_locally_relevant_dofs(_dof_handler);
   _old_displacement.reinit(_dof_handler.locally_owned_dofs(),
                            locally_relevant_dofs,
-#if DEAL_II_VERSION_GTE(9, 7, 0)
-                           _dof_handler.get_mpi_communicator()
-#else
-                           _dof_handler.get_communicator()
-#endif
-  );
+                           _dof_handler.get_mpi_communicator());
   _solution_transfer.interpolate(_old_displacement);
   if (_old_displacement.size() > 0)
     _old_displacement.update_ghost_values();
@@ -634,14 +629,8 @@ void MechanicalPhysics<dim, n_materials, p_order, MaterialStates,
   }
 
   // Check if we need to rebuild the matrix
-  rebuild_matrix =
-      dealii::Utilities::MPI::logical_or(rebuild_matrix,
-#if DEAL_II_VERSION_GTE(9, 7, 0)
-                                         _dof_handler.get_mpi_communicator()
-#else
-                                         _dof_handler.get_communicator()
-#endif
-      );
+  rebuild_matrix = dealii::Utilities::MPI::logical_or(
+      rebuild_matrix, _dof_handler.get_mpi_communicator());
   // If we do not need to rebuild the matrix. Update the rhs and exit.
   if (!rebuild_matrix)
   {
@@ -664,12 +653,7 @@ void MechanicalPhysics<dim, n_materials, p_order, MaterialStates,
       dealii::DoFTools::extract_locally_relevant_dofs(_dof_handler);
   dealii::IndexSet const locally_owned_dofs = _dof_handler.locally_owned_dofs();
   _old_displacement.reinit(locally_owned_dofs, locally_relevant_dofs,
-#if DEAL_II_VERSION_GTE(9, 7, 0)
-                           _dof_handler.get_mpi_communicator()
-#else
-                           _dof_handler.get_communicator()
-#endif
-  );
+                           _dof_handler.get_mpi_communicator());
 
   if (saved_old_displacement.size())
   {
@@ -736,7 +720,7 @@ MechanicalPhysics<dim, n_materials, p_order, MaterialStates, MemorySpaceType>::
   dealii::IndexSet locally_owned_dofs = _dof_handler.locally_owned_dofs();
   dealii::IndexSet locally_relevant_dofs =
       dealii::DoFTools::extract_locally_relevant_dofs(_dof_handler);
-#if DEAL_II_VERSION_GTE(9, 7, 0) && defined(DEAL_II_TRILINOS_WITH_TPETRA)
+#if defined(DEAL_II_TRILINOS_WITH_TPETRA)
   using TrilinosVectorType = dealii::LinearAlgebra::TpetraWrappers::Vector<
       double, dealii::MemorySpace::Default>;
 #else

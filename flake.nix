@@ -31,7 +31,11 @@
 
         dealii = let
           versions = rec {
-            latest = v962;
+            latest = v980;
+            v980   = callPackage ./nix/dependencies/dealii/v9.8.0.nix {
+              inherit callPackage;
+              trilinos-mpi = pkgs.trilinos-mpi;
+            };
             v962   = callPackage ./nix/dependencies/dealii/v9.6.2.nix {
               inherit callPackage;
               trilinos-mpi = pkgs.trilinos-mpi;
@@ -57,6 +61,7 @@
 
           v110 = callPackage ./nix/adamantine/v1.1.0.nix {
             inherit callPackage;
+            dealii = libs.dealii.versions.v962;
           };
 
           v100 = callPackage ./nix/adamantine/v1.0.0.nix {
