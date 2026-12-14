@@ -61,7 +61,9 @@ can be chosen simultaneously by separating them by comma (required)
   * **length\_divisions**: number of cell layers in length (default value: 10)
   * **height\_divisions**: number of cell layers in the height (default value: 10)
   * **width\_divisions**: number of cell layers in width (only in 3D) (default value: 10)
-* **material\_height**: below this height the domain contains material. Above this
+* **material\_height**: global z coordinate in meters below which cells initially
+  contain material. The test uses the cell center, not the top face of the cell,
+  and is independent of `height_origin` (default value: 1e9)
 height the domain is empty. The height is in meters (default value: 1e9)
 * **use\_powder**: the additive manufacturing process use powder: true or false
 (default value: false)
@@ -216,8 +218,10 @@ the file itself should be csv. (required)
 * **filename\_prefix**: prefix of the restart files (required)
 
 ## units (optional): 
-Change the unit of some inputs (<span style="color:green">since 1.1</span>)
-* **mesh**: unit used for the mesh. Either millimeter, centimeter, inch, or meter (default value: meter)
+* **mesh**: coordinate unit for imported meshes and STL files. Either millimeter,
+  centimeter, inch, or meter. Enter generated box dimensions and origins in meters.
+  This option does not rescale material height, experimental point coordinates, or 
+  file-based deposition boxes (default value: meter).
 * **heat\_source** (optional):
   * **power**: unit used for the power of the heat sources. Either milliwatt or
     watt (default value: watt)
