@@ -11,15 +11,15 @@ usemathjax: true
 The following options are available:
 
 ## boundary (required)
-* **type**: type of boundary: `adiabatic`, `radiative`, `convective` and <span style="color:green">since 1.1<span> `clamped` and `traction_free`. Multiple types
+* **type**: type of boundary: `adiabatic`, `radiative`, `convective` and <span style="color:green">since 1.1</span> `clamped` and `traction_free`. Multiple types
 can be chosen simultaneously by separating them by comma (required)
-* **boundary\_X**: property tree describing the boundary condition of the faces with a boundary id of X (optional, <span style="color:green">since 1.1<span>)
+* **boundary\_X**: property tree describing the boundary condition of the faces with a boundary id of X (optional, <span style="color:green">since 1.1</span>)
 * **boundary\_X.type**: type of the boundary (required if the property tree boundary\_X is present)
   In addition to the types listed above, an explicit `boundary_X` block can use
   `displacement` to prescribe one or more displacement components. Specify at
   most one mechanical type per boundary. If thermal physics is enabled, also
   include a thermal type, for example `adiabatic,displacement`. `displacement`
-  is available <span style="color:green">since 1.2<span>.
+  is available <span style="color:green">since 1.2</span>.
 * **boundary\_X.displacement**: required when `boundary_X.type` includes
   `displacement`. Set at least one component (`x` or `z` in 2D; `x`, `y` or `z`
   in 3D) to a nonempty formula giving the displacement in meters. The formulas
@@ -27,7 +27,7 @@ can be chosen simultaneously by separating them by comma (required)
   in seconds. For example, `boundary.boundary_0.displacement.z` can be
   `0.0001*t`. Unspecified components are not constrained by this condition.
   Use an explicit boundary ID, not `boundary.type` or `printed_surface.type`.
-* **printed\_surface**: property tree describing the boundary condition of the surface being printed (optional, <span style="color:green">since 1.1<span>)
+* **printed\_surface**: property tree describing the boundary condition of the surface being printed (optional, <span style="color:green">since 1.1</span>)
 * **printed\_surface.type**: type of the boundary (required if the property tree printed\_surface is present). 
   This boundary condition is only applied to the thermal physics. The mechanical
   physics is always `traction_free` on this boundary.
@@ -115,19 +115,19 @@ in `J/kg`, `radiation_temperature_infty` in kelvins, or `convection_temperature_
 * **filename\_prefix**: prefix of output files (required)
 * **time\_steps\_between\_output**: number of time steps between the fields being written to the output files (default value: 1)
 * **additional\_output\_refinement**: additional levels of refinement for the output (default value: 0)
-* **output\_on\_data\_assimilation**: output fields just before and just after data assimilation (default value: true, <span style="color:green">since 1.1<span>)
+* **output\_on\_data\_assimilation**: output fields just before and just after data assimilation (default value: true, <span style="color:green">since 1.1</span>)
 
 ## refinement (required):
 * **n\_refinements**: number of times the cells on the paths of the beams
 are refined (default value: 2)
-* **beam\_cutoff**: the cutoff value of the heat source terms above which beam-based refinement occurs (default value: 1e-15, <span style="color:red">removed in 1.1)
+* **beam\_cutoff**: the cutoff value of the heat source terms above which beam-based refinement occurs (default value: 1e-15, <span style="color:red">removed in 1.1</span>)
 * **coarsen\_after\_beam**: whether to coarsen cells where the beam has already passed (default value: false)
 * **time\_steps\_between\_refinement**: number of time steps after which the
   refinement process is performed (default value: 10)
 
 ## sources (required):
 * **n\_beams**: number of heat source beams (required)
-* **print\_heat\_input**: print the total heat input absorbed by the object at each time step (default value: false, <span style="color:green">since 1.1<span>)
+* **print\_heat\_input**: print the total heat input absorbed by the object at each time step (default value: false, <span style="color:green">since 1.1</span>)
 * **beam\_X**: property tree for the beam with number X
 * **beam\_X.type**: type of heat source: `goldak`, `electron_beam`, `gaussian`,
     or `cube` (required)
@@ -153,7 +153,7 @@ is the heat-source depth and $$r$$ is its radius.
 ## time\_stepping (required):
 * **method**: name of the method to use for the time integration: `forward_euler`,
 `rk_third_order`, or `rk_fourth_order` (required)
-* **scan\_path\_for\_duration**: if the flag is true, the duration of the simulation is determined by the duration of the scan path. In this case the scan path file needs to contain SCAN\_PATH\_END to terminate the simulation. If the flag is false, the duration of the simulation is determined by the duration input. Note that if the scan path file is using the [segment format]({{site.baseurl}}/doc/scan_path.html#segment-format), the value of the number of path segments in the scan path file must be at least equal to the number of segments plus one (default value: false, <span style="color:green">since 1.1<span>)
+* **scan\_path\_for\_duration**: if the flag is true, the duration of the simulation is determined by the duration of the scan path. In this case the scan path file needs to contain SCAN\_PATH\_END to terminate the simulation. If the flag is false, the duration of the simulation is determined by the duration input. Note that if the scan path file is using the [segment format]({{site.baseurl}}/doc/scan_path.html#segment-format), the value of the number of path segments in the scan path file must be at least equal to the number of segments plus one (default value: false, <span style="color:green">since 1.1</span>)
 * **duration**: duration of the simulation in seconds (<span style="color:red">required for 1.0,</span> <span style="color:green">since 1.1 only required if scan\_path\_for\_duration is false</span>)
 * **time\_step**: length of the time steps used for the simulation in seconds (required)
 * **mechanical\_time\_step\_factor**: Allow mechanical simulation time step to be a multiple of the thermal time step. The mechanical and thermal simulations are also synchronized at every output interval (default value: 1 <span style="color:green">since 1.2</span>)
@@ -177,10 +177,10 @@ is the heat-source depth and $$r$$ is its radius.
 ## ensemble (optional):
 * **ensemble\_simulation**: whether to perform an ensemble of simulations (default value: false)
 * **ensemble\_size**: number of ensemble members for the ensemble Kalman filter (EnKF) (default value: 5)
-* **initial\_temperature\_stddev**: standard deviation for the initial temperature of the material (default value: 0.0, <span style="color:red">removed in 1.1)
-* **new\_material\_temperature\_stddev**: standard deviation for the temperature of material added during the process (default value: 0.0, <span style="color:red">removed in 1.1)
-* **beam\_0\_max\_power\_stddev**: standard deviation for the max power for beam 0 (if it exists) (default value: 0.0, <span style="color:red">removed in 1.1)
-* **beam\_0\_absorption\_efficiency\_stddev**: standard deviation for the absorption efficiency for beam 0 (if it exists) (default value: 0.0, <span style="color:red">removed in 1.1)
+* **initial\_temperature\_stddev**: standard deviation for the initial temperature of the material (default value: 0.0, <span style="color:red">removed in 1.1</span>)
+* **new\_material\_temperature\_stddev**: standard deviation for the temperature of material added during the process (default value: 0.0, <span style="color:red">removed in 1.1</span>)
+* **beam\_0\_max\_power\_stddev**: standard deviation for the max power for beam 0 (if it exists) (default value: 0.0, <span style="color:red">removed in 1.1</span>)
+* **beam\_0\_absorption\_efficiency\_stddev**: standard deviation for the absorption efficiency for beam 0 (if it exists) (default value: 0.0, <span style="color:red">removed in 1.1</span>)
 * **variable_stddev**: standard deviation associated to `variable`. `variable` is an other entry in the input file, for instance `sources.beam_0.max_power`. The input file accepts multiple `variable_stddev` at once. Note that this only works for scalar value and therefore it does not work for temperature dependent variables (<span style="color:green">since 1.1</span>).
 
 ## experiment (optional):
