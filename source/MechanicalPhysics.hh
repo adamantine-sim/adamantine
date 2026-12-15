@@ -14,9 +14,9 @@
 #include <deal.II/base/quadrature_lib.h>
 #include <deal.II/base/symmetric_tensor.h>
 #include <deal.II/distributed/cell_data_transfer.templates.h>
-#include <deal.II/distributed/solution_transfer.h>
 #include <deal.II/fe/fe_system.h>
 #include <deal.II/hp/fe_collection.h>
+#include <deal.II/numerics/solution_transfer.h>
 
 #include <tuple>
 #include <utility>
@@ -361,11 +361,7 @@ private:
    * Solution transfer object used for updating _old_displacement when the
    * triangulation is updated when adding material
    */
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   dealii::SolutionTransfer<
-#else
-  dealii::parallel::distributed::SolutionTransfer<
-#endif
       dim, dealii::LA::distributed::Vector<double, dealii::MemorySpace::Host>>
       _solution_transfer;
 

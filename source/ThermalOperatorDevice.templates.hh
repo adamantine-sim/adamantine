@@ -34,18 +34,10 @@ template <int dim, int fe_degree>
 class LocalMassMatrixOperator
 {
 public:
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   KOKKOS_FUNCTION void operator()(
       typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
       dealii::Portable::DeviceVector<double> const &src,
       dealii::Portable::DeviceVector<double> dst) const;
-#else
-  KOKKOS_FUNCTION void operator()(
-      unsigned int const cell,
-      typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
-      dealii::Portable::SharedData<dim, double> *shared_data, double const *src,
-      double *dst) const;
-#endif
 
   static unsigned int const n_dofs_1d = fe_degree + 1;
   static unsigned int const n_local_dofs =
@@ -55,34 +47,16 @@ public:
 };
 
 template <int dim, int fe_degree>
-KOKKOS_FUNCTION void LocalMassMatrixOperator<dim, fe_degree>::
-#if DEAL_II_VERSION_GTE(9, 7, 0)
-operator()(
+KOKKOS_FUNCTION void LocalMassMatrixOperator<dim, fe_degree>::operator()(
     typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
     dealii::Portable::DeviceVector<double> const & /*src*/,
     dealii::Portable::DeviceVector<double> dst) const
-#else
-operator()(
-    unsigned int const /*cell*/,
-    typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
-    dealii::Portable::SharedData<dim, double> *shared_data,
-    double const * /*src*/, double *dst) const
-#endif
 {
   dealii::Portable::FEEvaluation<dim, fe_degree, fe_degree + 1, 1, double>
-      fe_eval(gpu_data
-#if !DEAL_II_VERSION_GTE(9, 7, 0)
-              ,
-              shared_data
-#endif
-      );
+      fe_eval(gpu_data);
   MassMatrixOperatorQuad<dim, fe_degree> quad;
-#if DEAL_II_VERSION_GTE(9, 8, 0)
   gpu_data->for_each_quad_point([&](int const &q_point)
                                 { quad(&fe_eval, q_point); });
-#else
-  fe_eval.apply_for_each_quad_point(quad);
-#endif
   fe_eval.integrate(dealii::EvaluationFlags::values);
   fe_eval.distribute_local_to_global(dst);
 }
@@ -333,11 +307,7 @@ operator()(dealii::Portable::FEEvaluation<dim, fe_degree> *fe_eval,
   double temperature = fe_eval->get_value(q_point);
 
   double state_ratios[MaterialStates::n_material_states];
-  unsigned int const pos = _gpu_data->local_q_point_id(_cell,
-#if !DEAL_II_VERSION_GTE(9, 8, 0)
-                                                       _n_q_points,
-#endif
-                                                       q_point);
+  unsigned int const pos = _gpu_data->local_q_point_id(_cell, q_point);
   update_state_ratios(pos, temperature, state_ratios);
   get_inv_rho_cp(pos, state_ratios, temperature);
   auto material_id = _material_id[pos];
@@ -421,18 +391,10 @@ public:
   {
   }
 
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   KOKKOS_FUNCTION void operator()(
       typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
       dealii::Portable::DeviceVector<double> const &src,
       dealii::Portable::DeviceVector<double> dst) const;
-#else
-  KOKKOS_FUNCTION void operator()(
-      unsigned int const cell,
-      typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
-      dealii::Portable::SharedData<dim, double> *shared_data, double const *src,
-      double *dst) const;
-#endif
 
   static unsigned int const n_dofs_1d = fe_degree + 1;
   static unsigned int const n_local_dofs =
@@ -459,45 +421,26 @@ template <int dim, int n_materials, bool use_table, int p_order, int fe_degree,
 KOKKOS_FUNCTION void
 LocalThermalOperatorDevice<dim, n_materials, use_table, p_order, fe_degree,
                            MaterialStates>::
-#if DEAL_II_VERSION_GTE(9, 7, 0)
 operator()(
     typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
     dealii::Portable::DeviceVector<double> const &src,
     dealii::Portable::DeviceVector<double> dst) const
-#else
-operator()(
-    unsigned int const cell,
-    typename dealii::Portable::MatrixFree<dim, double>::Data const *gpu_data,
-    dealii::Portable::SharedData<dim, double> *shared_data, double const *src,
-    double *dst) const
-#endif
 {
   dealii::Portable::FEEvaluation<dim, fe_degree, fe_degree + 1, 1, double>
-      fe_eval(gpu_data
-#if !DEAL_II_VERSION_GTE(9, 7, 0)
-              ,
-              shared_data
-#endif
-      );
+      fe_eval(gpu_data);
   fe_eval.read_dof_values(src);
   fe_eval.evaluate(dealii::EvaluationFlags::values |
                    dealii::EvaluationFlags::gradients);
 
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   int const cell = fe_eval.get_current_cell_index();
-#endif
 
   ThermalOperatorQuad<dim, n_materials, use_table, p_order, fe_degree,
                       MaterialStates>
       quad(cell, gpu_data, _cos, _sin, _powder_ratio, _liquid_ratio,
            _material_id, _inv_rho_cp, _properties, _state_property_tables,
            _state_property_polynomials);
-#if DEAL_II_VERSION_GTE(9, 8, 0)
   gpu_data->for_each_quad_point([&](int const &q_point)
                                 { quad(&fe_eval, q_point); });
-#else
-  fe_eval.apply_for_each_quad_point(quad);
-#endif
 
   fe_eval.integrate(dealii::EvaluationFlags::gradients);
   fe_eval.distribute_local_to_global(dst);
@@ -591,16 +534,8 @@ void ThermalOperatorDevice<dim, n_materials, use_table, p_order, fe_degree,
   dealii::Portable::MatrixFree<dim, double> mass_matrix_free;
 
   typename dealii::Portable::MatrixFree<dim, double>::AdditionalData mf_data;
-  // Due to a bug in deal.II 9.5 we need to update the quadrature points and the
-  // gradients
-#if (DEAL_II_VERSION_MAJOR == 9) && (DEAL_II_VERSION_MINOR == 5)
-  mf_data.mapping_update_flags =
-      dealii::update_quadrature_points | dealii::update_values |
-      dealii::update_gradients | dealii::update_JxW_values;
-#else
   mf_data.mapping_update_flags =
       dealii::update_values | dealii::update_JxW_values;
-#endif
   dealii::IteratorFilters::ActiveFEIndexEqualTo filter(0, true);
   mass_matrix_free.reinit(dealii::StaticMappingQ1<dim>::mapping, dof_handler,
                           affine_constraints, mass_matrix_quad, filter,

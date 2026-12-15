@@ -265,11 +265,7 @@ adamantine::ConnectedComponents::find_components(
     std::vector<dealii::types::boundary_id> const &target_boundary_id,
     unsigned int const target_fe_index)
 {
-#if DEAL_II_VERSION_GTE(9, 7, 0)
   MPI_Comm const mpi_communicator = dof_handler.get_mpi_communicator();
-#else
-  MPI_Comm const mpi_communicator = dof_handler.get_communicator();
-#endif
 
   using Cell = typename dealii::DoFHandler<dim>::active_cell_iterator;
   using GlobalCellIndex = dealii::types::global_cell_index;
