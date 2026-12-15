@@ -978,6 +978,7 @@ run(MPI_Comm const &communicator, boost::property_tree::ptree const &database,
     boost::archive::text_iarchive ia{file};
     ia >> time;
     ia >> n_time_step;
+    post_processor->restart_from_checkpoint(time);
   }
   // PropertyTreeInput geometry.deposition_time
   double const activation_time =
@@ -1805,6 +1806,14 @@ run_ensemble(MPI_Comm const &global_communicator,
     boost::archive::text_iarchive ia{file};
     ia >> time;
     ia >> n_time_step;
+    for (auto &ensemble_member : post_processor_ensemble)
+    {
+      ensemble_member->restart_from_checkpoint(time);
+    }
+    if (post_processor_expt)
+    {
+      post_processor_expt->restart_from_checkpoint(time);
+    }
   }
 
   // PropertyTreeInput geometry.deposition_time

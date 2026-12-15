@@ -20,6 +20,7 @@
 #include <charconv>
 #endif
 
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -125,6 +126,12 @@ void PostProcessor<dim>::write_pvd() const
     std::ofstream output(_output_dir + _filename_prefix + ".pvd");
     dealii::DataOutBase::write_pvd_record(output, _times_filenames);
   }
+}
+
+template <int dim>
+void PostProcessor<dim>::restart_from_checkpoint(double time)
+{
+  _restart_time = time;
 }
 
 template <int dim>
@@ -480,8 +487,39 @@ void PostProcessor<dim>::write_adios2_visualization(
       "", "/", true);
   auto &engine = _visualization_stream->engine;
   if (!engine)
-    engine =
-        io.Open(_output_dir + _filename_prefix + ".bp", adios2::Mode::Write);
+  {
+    auto const filename = _output_dir + _filename_prefix + ".bp";
+    bool exists = false;
+    if (rank == 0)
+      exists = std::filesystem::exists(filename);
+    exists = dealii::Utilities::MPI::broadcast(_communicator, exists, 0);
+    auto mode = adios2::Mode::Write;
+    if (exists)
+    {
+      // BP steps count output frames, not simulation timesteps. Inspect the
+      // stored times before opening the writer, which can truncate metadata.
+      auto read_io = _visualization_stream->adios.DeclareIO("restart_times");
+      read_io.SetEngine("BP5");
+      auto reader = read_io.Open(filename, adios2::Mode::Read);
+      std::size_t keep_steps = 0;
+      while (reader.BeginStep() == adios2::StepStatus::OK)
+      {
+        auto variable = read_io.InquireVariable<double>("step");
+        ASSERT_THROW(static_cast<bool>(variable),
+                     "Missing time in BP visualization restart");
+        double stored_time;
+        reader.Get(variable, stored_time, adios2::Mode::Sync);
+        reader.EndStep();
+        if (stored_time >= _restart_time)
+          break;
+        ++keep_steps;
+      }
+      reader.Close();
+      io.SetParameter("AppendAfterSteps", std::to_string(keep_steps));
+      mode = adios2::Mode::Append;
+    }
+    engine = io.Open(filename, mode);
+  }
   engine.BeginStep();
   auto put_local_count = [&](std::string const &name, auto value)
   {

@@ -143,6 +143,12 @@ public:
    */
   void write_pvd() const;
 
+  /**
+   * Resume BP visualization at this checkpoint time. Call before any output.
+   * Existing frames at or after this time are replaced by the resumed run.
+   */
+  void restart_from_checkpoint(double time);
+
 private:
   /**
    * Compute the von Mises stress on each cell.
@@ -251,6 +257,10 @@ private:
    * Flag is true if we output the results of the mechanical simulation.
    */
   bool _mechanical_output;
+  /**
+   * Time at which postprocessor should restart from a checkpoint.
+   */
+  double _restart_time = -1.0;
   /**
    * Prefix of the different output files.
    */
