@@ -30,7 +30,6 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y \
       libp4est-dev \
       libhdf5-dev \
       libnetcdf-dev \
-      libsundials-dev \
       && \
       apt-get clean && rm -rf /var/lib/apt/lists/*
 
@@ -52,6 +51,43 @@ ENV OMPI_MCA_btl_vader_single_copy_mechanism=none
 ENV OMPI_MCA_btl_base_warn_component_unused='0'
 ENV OMPI_CC=cc
 ENV OMPI_CXX=c++
+
+# Build only the SUNDIALS solvers required by deal.II, with host MPI vectors.
+# The distro development package also pulls in PETSc and distro Trilinos.
+ENV SUNDIALS_DIR=${INSTALL_DIR}/sundials
+RUN export SUNDIALS_VERSION=6.4.1 && \
+    export SUNDIALS_ARCHIVE=${ARCHIVE_DIR}/sundials.tar.gz && \
+    export SUNDIALS_SOURCE_DIR=${SOURCE_DIR}/sundials && \
+    export SUNDIALS_BUILD_DIR=${BUILD_DIR}/sundials && \
+    wget --quiet "https://github.com/LLNL/sundials/releases/download/v${SUNDIALS_VERSION}/sundials-${SUNDIALS_VERSION}.tar.gz" --output-document="${SUNDIALS_ARCHIVE}" && \
+    mkdir -p "${SUNDIALS_SOURCE_DIR}" && \
+    tar -xf "${SUNDIALS_ARCHIVE}" -C "${SUNDIALS_SOURCE_DIR}" --strip-components=1 && \
+    cmake -S "${SUNDIALS_SOURCE_DIR}" -B "${SUNDIALS_BUILD_DIR}" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="${SUNDIALS_DIR}" \
+        -DBUILD_SHARED_LIBS=ON \
+        -DBUILD_STATIC_LIBS=OFF \
+        -DBUILD_ARKODE=ON \
+        -DBUILD_IDA=OFF \
+        -DBUILD_IDAS=ON \
+        -DBUILD_KINSOL=ON \
+        -DBUILD_CVODE=OFF \
+        -DBUILD_CVODES=OFF \
+        -DBUILD_FORTRAN_MODULE_INTERFACE=OFF \
+        -DENABLE_MPI=ON \
+        -DBUILD_NVECTOR_PARALLEL=ON \
+        -DBUILD_NVECTOR_MANYVECTOR=OFF \
+        -DBUILD_NVECTOR_MPIMANYVECTOR=OFF \
+        -DBUILD_NVECTOR_MPIPLUSX=OFF \
+        -DMPI_C_COMPILER=/usr/bin/mpicc \
+        -DENABLE_CUDA=OFF \
+        -DENABLE_PETSC=OFF \
+        -DENABLE_TRILINOS=OFF \
+        -DEXAMPLES_ENABLE_C=OFF \
+        -DEXAMPLES_ENABLE_CXX=OFF \
+        -DEXAMPLES_INSTALL=OFF && \
+    cmake --build "${SUNDIALS_BUILD_DIR}" --target install --parallel "${N_PROCS}" && \
+    rm -rf "${SUNDIALS_ARCHIVE}" "${SUNDIALS_BUILD_DIR}" "${SUNDIALS_SOURCE_DIR}"
 
 # Install Trilinos 14.4.0
 RUN export TRILINOS_HASH=975307431d60d0859ebaa27c9169cbb1d4287513 && \
