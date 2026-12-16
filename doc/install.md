@@ -71,7 +71,8 @@ Installing *adamantine* requires:
 * Trilinos: 14.4.0 or later
 * deal.II: 
   - 9.5 for the 1.0 release 
-  - 9.6 for the 1.1 release and the development code on master
+  - 9.6 for the 1.1 release 
+  - 9.8 for the development code on master
 
 You need to compile ArborX with MPI support and deal.II with MPI, p4est, ArborX, and Trilinos support. If you want to use Exodus file, you also need Trilinos with SEACAS support.
 *adamantine* also optionally supports profiling through [Caliper](https://github.com/llnl/Caliper).
