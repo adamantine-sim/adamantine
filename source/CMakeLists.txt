@@ -96,5 +96,6 @@ target_link_libraries(${PROJECT_NAME} MPI::MPI_CXX)
 if (ADAMANTINE_ENABLE_CALIPER)
   target_link_libraries(${PROJECT_NAME} caliper)
 endif()
-
-
+if (ADAMANTINE_ENABLE_ADIOS2)
+  target_link_libraries(${PROJECT_NAME} adios2::cxx11_mpi adios2::cxx11)
+endif()

@@ -18,6 +18,7 @@ list(APPEND
      test_mechanical_physics
      test_post_processor
      test_quaternion
+     test_raw_output
      test_scan_path
      test_thermal_operator
      test_thermal_operator_device
@@ -43,6 +44,7 @@ list(APPEND
      test_microstructure
      test_thermal_physics
      test_ensemble_management
+     test_post_processor_restart
     )
 
 # test_integration_da is a special test that we need to test with more

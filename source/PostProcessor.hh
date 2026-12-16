@@ -15,6 +15,11 @@
 
 #include <boost/property_tree/ptree.hpp>
 
+#ifdef ADAMANTINE_WITH_ADIOS2
+#include <adios2.h>
+#endif
+
+#include <memory>
 #include <unordered_map>
 
 namespace adamantine
@@ -33,8 +38,32 @@ public:
       std::vector<dealii::Vector<double>> &strain) const override;
 };
 
+#ifdef ADAMANTINE_WITH_ADIOS2
 /**
- * This class outputs the results using the vtu format.
+ * Helper struct to keep ADIOS2 engine alive during the entire simlation.
+ */
+struct VisualizationStream
+{
+  explicit VisualizationStream(MPI_Comm communicator)
+      : adios(communicator), io(adios.DeclareIO("visualization"))
+  {
+    io.SetEngine("BP5");
+  }
+
+  ~VisualizationStream()
+  {
+    if (engine)
+      engine.Close();
+  }
+
+  adios2::ADIOS adios;
+  adios2::IO io;
+  adios2::Engine engine;
+};
+#endif
+
+/**
+ * This class outputs results using VTU files or an ADIOS2 visualization series.
  */
 template <int dim>
 class PostProcessor
@@ -61,6 +90,10 @@ public:
                 dealii::DoFHandler<dim> &thermal_dof_handler,
                 dealii::DoFHandler<dim> &mechanical_dof_handler,
                 int ensemble_member_index = -1);
+  /**
+   * Close the visualization time series, if opened.
+   */
+  ~PostProcessor() = default;
 
   /**
    * Write the different vtu and pvtu files for a thermal problem.
@@ -109,6 +142,12 @@ public:
    * Write the pvd file for Paraview.
    */
   void write_pvd() const;
+
+  /**
+   * Resume BP visualization at this checkpoint time. Call before any output.
+   * Existing frames at or after this time are replaced by the resumed run.
+   */
+  void restart_from_checkpoint(double time);
 
 private:
   /**
@@ -160,9 +199,56 @@ private:
   void write_pvtu(unsigned int time_step, double time);
 
   /**
+   * Write the current patches as a step in the VTX-readable prefix.bp dataset.
+   * The mesh is written at every step; the dataset closes on destruction.
+   */
+  void write_adios2_visualization(unsigned int time_step, double time);
+
+  /**
+   * Write native input data using ADIOS2 without visualization interpolation.
+   */
+  template <typename LayoutType>
+  void write_raw_output(
+      unsigned int time_step, double time,
+      dealii::LA::distributed::Vector<double> const &temperature,
+      dealii::LA::distributed::Vector<double> const &displacement,
+      std::vector<std::vector<dealii::SymmetricTensor<2, dim>>> const &stress,
+      std::vector<std::vector<double>> const &equivalent_plastic_strain,
+      Kokkos::View<double **, LayoutType, kokkos_host> state,
+      std::unordered_map<dealii::types::global_dof_index, unsigned int> const
+          &dofs_map,
+      dealii::DoFHandler<dim> const &material_dof_handler);
+
+  /**
+   * Write raw data using ADIOS2.
+   */
+  void write_raw_output_impl(
+      unsigned int time_step, double time,
+      dealii::LA::distributed::Vector<double> const &temperature,
+      dealii::LA::distributed::Vector<double> const &displacement,
+      std::vector<std::vector<dealii::SymmetricTensor<2, dim>>> const &stress,
+      std::vector<std::vector<double>> const &equivalent_plastic_strain,
+      std::vector<double> const &material_state, unsigned int n_states,
+      dealii::DoFHandler<dim> const &material_dof_handler);
+
+  /**
    * MPI communicator.
    */
   MPI_Comm _communicator;
+#ifdef ADAMANTINE_WITH_ADIOS2
+  /**
+   * ADIOS2 stream.
+   */
+  std::unique_ptr<VisualizationStream> _visualization_stream;
+#endif
+  /**
+   * Flag is true if we output the results using ADIOS2 instead of VTU files.
+   */
+  bool _adios2_visualization_output;
+  /**
+   * Independent native benchmark output, in double precision.
+   */
+  bool _adios2_raw_output;
   /**
    * Flag is true if we output the results of the thermal simulation.
    */
@@ -172,6 +258,10 @@ private:
    */
   bool _mechanical_output;
   /**
+   * Time at which postprocessor should restart from a checkpoint.
+   */
+  double _restart_time = -1.0;
+  /**
    * Prefix of the different output files.
    */
   std::string _filename_prefix;
@@ -179,6 +269,10 @@ private:
    * Output directory name.
    */
   std::string _output_dir;
+  /**
+   * Thermal integration rule supplied internally by the application.
+   */
+  std::string _thermal_quadrature;
   /**
    * Vector of pair of time and pvtu file.
    */
@@ -240,6 +334,9 @@ void PostProcessor<dim>::write_thermal_output(
     dealii::DoFHandler<dim> const &material_dof_handler)
 {
   ASSERT(_thermal_dof_handler != nullptr, "Internal Error");
+  if (_adios2_raw_output)
+    write_raw_output(time_step, time, temperature, {}, {}, {}, state, dofs_map,
+                     material_dof_handler);
   _data_out.clear();
   thermal_dataout(temperature);
   material_dataout(state, dofs_map, material_dof_handler);
@@ -261,6 +358,10 @@ void PostProcessor<dim>::write_mechanical_output(
     dealii::DoFHandler<dim> const &material_dof_handler)
 {
   ASSERT(_mechanical_dof_handler != nullptr, "Internal Error");
+  if (_adios2_raw_output)
+    write_raw_output(time_step, time, {}, displacement, stress_tensor,
+                     equivalent_plastic_strain, state, dofs_map,
+                     material_dof_handler);
   _data_out.clear();
   // We need the StrainPostProcessor to live until write_pvtu is done
   StrainPostProcessor<dim> strain;
@@ -287,6 +388,10 @@ void PostProcessor<dim>::write_output(
 {
   ASSERT(_thermal_dof_handler != nullptr, "Internal Error");
   ASSERT(_mechanical_dof_handler != nullptr, "Internal Error");
+  if (_adios2_raw_output)
+    write_raw_output(time_step, time, temperature, displacement, stress_tensor,
+                     equivalent_plastic_strain, state, dofs_map,
+                     material_dof_handler);
   _data_out.clear();
   thermal_dataout(temperature);
   // We need the StrainPostProcessor to live until write_pvtu is done
@@ -296,6 +401,34 @@ void PostProcessor<dim>::write_output(
   material_dataout(state, dofs_map, material_dof_handler);
   subdomain_dataout();
   write_pvtu(time_step, time);
+}
+
+template <int dim>
+template <typename LayoutType>
+void PostProcessor<dim>::write_raw_output(
+    unsigned int time_step, double time,
+    dealii::LA::distributed::Vector<double> const &temperature,
+    dealii::LA::distributed::Vector<double> const &displacement,
+    std::vector<std::vector<dealii::SymmetricTensor<2, dim>>> const &stress,
+    std::vector<std::vector<double>> const &equivalent_plastic_strain,
+    Kokkos::View<double **, LayoutType, kokkos_host> state,
+    std::unordered_map<dealii::types::global_dof_index, unsigned int> const
+        &dofs_map,
+    dealii::DoFHandler<dim> const &material_dof_handler)
+{
+  std::vector<double> material_state;
+  std::vector<dealii::types::global_dof_index> indices(1);
+  for (auto const &cell : material_dof_handler.active_cell_iterators())
+    if (cell->is_locally_owned())
+    {
+      cell->get_dof_indices(indices);
+      auto const column = dofs_map.at(indices[0]);
+      for (unsigned int i = 0; i < state.extent(0); ++i)
+        material_state.push_back(state(i, column));
+    }
+  write_raw_output_impl(time_step, time, temperature, displacement, stress,
+                        equivalent_plastic_strain, material_state,
+                        state.extent(0), material_dof_handler);
 }
 
 template <int dim>
