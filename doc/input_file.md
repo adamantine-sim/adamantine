@@ -116,6 +116,17 @@ in `J/kg`, `radiation_temperature_infty` in kelvins, or `convection_temperature_
 * **time\_steps\_between\_output**: number of time steps between the fields being written to the output files (default value: 1)
 * **additional\_output\_refinement**: additional levels of refinement for the output (default value: 0)
 * **output\_on\_data\_assimilation**: output fields just before and just after data assimilation (default value: true, <span style="color:green">since 1.1</span>)
+* **adios2\_visualization\_output**: write a BP5 visualization time series in
+  `<filename_prefix>.bp` instead of the usual `.vtu`, `.pvtu`, and `.pvd` files
+  (default value: false, <span style="color:green">since 1.2</span>, require an [ADIOS2-enabled build](install.html#optional-adios2-output)). Open the
+  dataset in a ParaView build with a BP5-capable ADIOS2 VTX reader.
+* **adios2\_raw\_output**: also write the native finite-element data in BP5,
+  one `<filename_prefix>.<time_step>.<rank>.raw.bp` dataset per output step and
+  MPI rank (default value: false, <span style="color:green">since 1.2</span>, require an [ADIOS2-enabled build](install.html#optional-adios2-output)).
+  This includes mesh and DoF metadata, solution coefficients, quadrature data,
+  and material state. Mechanical output also includes stress and equivalent
+  plastic strain. Floating-point values are stored as doubles without the
+  visualization resampling. Use an ADIOS2 reader for benchmarking or analysis.
 
 ## refinement (required):
 * **n\_refinements**: number of times the cells on the paths of the beams

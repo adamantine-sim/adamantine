@@ -61,6 +61,14 @@ nix shell github:adamantine-sim/adamantine#adamantine.versions.stable
 ```
 Additional documentation can be found [here](https://github.com/adamantine-sim/adamantine/blob/master/NIX.md).
 
+For the development build with ADIOS2 enabled, use the separate flake output:
+```bash
+nix shell github:adamantine-sim/adamantine#adamantine-adios2
+```
+If you are building from a checkout, `nix develop .#adios2` opens the
+corresponding development shell. Pass `-DADAMANTINE_ENABLE_ADIOS2=ON` when
+configuring your own build in that shell.
+
 ## Build from source
 Installing *adamantine* requires:
 * MPI
@@ -95,6 +103,7 @@ executable and an example of input files.
 
 The list of configuration options is:
 * ADAMANTINE\_ENABLE\_ADIAK=ON/OFF
+* ADAMANTINE\_ENABLE\_ADIOS2=ON/OFF (default: OFF)
 * ADAMANTINE\_ENABLE\_CALIPER=ON/OFF
 * ADAMANTINE\_ENABLE\_COVERAGE=ON/OFF
 * ADAMANTINE\_ENABLE\_TESTS=ON/OFF
@@ -102,3 +111,23 @@ The list of configuration options is:
 * CMAKE\_BUILD\_TYPE=Debug/Release
 * CALIPER\_DIR=/path/to/caliper (only if you enabled CALIPER)
 * DEAL\_II\_DIR=/path/to/dealii
+* ADIOS2\_DIR=/path/to/adios2/ (only if you enabled ADIOS2)
+
+### Optional ADIOS2 output
+
+ADIOS2 support is off by default. Enable it to write BP5 visualization or raw
+finite-element data (see [post-processing input options](input_file.html#adios2-output)).
+
+Install [ADIOS2](https://adios2.readthedocs.io/en/latest/setting_up/setting_up.html)
+with MPI enabled (`-DADIOS2_USE_MPI=ON` when building ADIOS2 from source). Use
+the same MPI implementation as your *adamantine* and deal.II builds. Configure
+*adamantine* as above, adding these options:
+
+```bash
+-DADAMANTINE_ENABLE_ADIOS2=ON \
+-DADIOS2_DIR=/path/to/adios2/lib/cmake/adios2
+```
+
+`ADIOS2_DIR` is the directory containing the ADIOS2 CMake package configuration; omit it if
+CMake already finds the MPI-enabled installation. The configure output reports
+the selected directory as `Found ADIOS2`. Build *adamantine* as usual.
