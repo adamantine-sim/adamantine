@@ -93,8 +93,7 @@ public:
    * Recompute the right-hand-side.
    */
   void
-  update_rhs(std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces =
-                 std::vector<std::shared_ptr<BodyForce<dim>>>());
+  update_rhs(std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces);
 
   /**
    * Same as above when solving a thermo-mechanical problem
@@ -104,8 +103,7 @@ public:
       dealii::LA::distributed::Vector<double, dealii::MemorySpace::Host> const
           &temperature,
       std::vector<bool> const &has_melted,
-      std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces =
-          std::vector<std::shared_ptr<BodyForce<dim>>>());
+      std::vector<std::shared_ptr<BodyForce<dim>>> const &body_forces);
 
   /**
    * Prepare displacement and constitutive state to be communicated when

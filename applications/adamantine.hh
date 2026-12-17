@@ -1354,7 +1354,7 @@ run(MPI_Comm const &communicator, boost::property_tree::ptree const &database,
           }
           else
           {
-            mechanical_physics->update_rhs();
+            mechanical_physics->update_rhs(body_forces);
           }
         }
         displacement = mechanical_physics->solve(time);

@@ -274,8 +274,9 @@ BOOST_AUTO_TEST_CASE(elastostatic)
   auto const residual = mechanical_physics.evaluate_residual(zero_increment);
   BOOST_CHECK_SMALL(residual.l2_norm(), 1.e-9);
 
-  // A second correction solve must preserve the converged displacement and
-  // the prescribed total values on the clamped face.
+  // Refreshing the RHS must retain gravity. A second correction solve must
+  // preserve the converged displacement and the clamped boundary values.
+  mechanical_physics.update_rhs(body_forces);
   auto const repeated_solution = mechanical_physics.solve();
   auto difference = repeated_solution;
   difference -= solution;
@@ -1322,7 +1323,8 @@ BOOST_AUTO_TEST_CASE(thermoelastic_stress_uniform_heating)
   // Updating the temperature must apply only the thermal stress increment, not
   // the total thermal stress a second time.
   temperature = 360.;
-  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted);
+  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted,
+                                body_forces);
   displacement = mechanical_physics.solve();
   BOOST_CHECK_SMALL(displacement.l2_norm(), 1.e-12);
   check_stress(360.);
@@ -1417,7 +1419,8 @@ BOOST_AUTO_TEST_CASE(thermoelastoplastic_radial_return)
   // flow direction or the effective stress norm.
   double constexpr delta_temperature_1 = 50.;
   temperature = 350.;
-  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted);
+  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted,
+                                body_forces);
   displacement = mechanical_physics.solve();
   BOOST_CHECK_SMALL(displacement.l2_norm(), 1.e-12);
 
@@ -1489,7 +1492,8 @@ BOOST_AUTO_TEST_CASE(thermoelastoplastic_radial_return)
 
   double constexpr delta_temperature_2 = 10.;
   temperature = 360.;
-  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted);
+  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted,
+                                body_forces);
   displacement = mechanical_physics.solve();
   BOOST_CHECK_SMALL(displacement.l2_norm(), 1.e-12);
 
@@ -1519,7 +1523,8 @@ BOOST_AUTO_TEST_CASE(thermoelastoplastic_radial_return)
   mechanical_physics.set_constitutive_state(state_with_trial_stress);
 
   temperature = 300.;
-  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted);
+  mechanical_physics.update_rhs(thermal_dof_handler, temperature, has_melted,
+                                body_forces);
   displacement = mechanical_physics.solve();
   BOOST_CHECK_SMALL(displacement.l2_norm(), 1.e-12);
 
