@@ -46,6 +46,16 @@ BOOST_AUTO_TEST_CASE(expected_passes)
   database.put("time_stepping.time_step", 0.1);
   validate_input_database(database);
 
+  database.put_child("body_forces", boost::property_tree::ptree());
+  BOOST_CHECK_THROW(validate_input_database(database), std::runtime_error);
+  database.put("body_forces.gravity", "invalid");
+  BOOST_CHECK_THROW(validate_input_database(database), std::runtime_error);
+  database.put("body_forces.gravity", false);
+  BOOST_CHECK_NO_THROW(validate_input_database(database));
+  database.put("body_forces.gravity", true);
+  BOOST_CHECK_NO_THROW(validate_input_database(database));
+  database.erase("body_forces");
+
   database.put("post_processor.adios2_visualization_output", false);
   BOOST_CHECK_NO_THROW(validate_input_database(database));
   database.put("post_processor.adios2_visualization_output", true);

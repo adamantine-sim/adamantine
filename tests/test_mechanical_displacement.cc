@@ -16,15 +16,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "main.cc"
 
 /** Transfer displacement/history through a local refinement or coarsening. */
-template <typename Mechanics, typename Properties, typename Triangulation>
-void adapt_displacement_patch(Mechanics &mechanics, Properties &properties,
-                              Triangulation &triangulation, bool refine)
+template <int dim, typename Mechanics, typename Properties,
+          typename Triangulation>
+void adapt_displacement_patch(
+    Mechanics &mechanics, Properties &properties, Triangulation &triangulation,
+    bool refine,
+    std::vector<std::shared_ptr<adamantine::BodyForce<dim>>> const &body_forces)
 {
   auto const cells_before = triangulation.n_global_active_cells();
   for (auto const &cell : triangulation.active_cell_iterators())
@@ -47,7 +51,7 @@ void adapt_displacement_patch(Mechanics &mechanics, Properties &properties,
   properties.reinit_dofs();
   properties.set_initial_state();
   mechanics.complete_transfer_mpi();
-  mechanics.setup_dofs();
+  mechanics.setup_dofs(body_forces);
 }
 
 template <int dim>
@@ -98,7 +102,8 @@ void displacement_patch(bool normal_component_only = false,
   adamantine::MechanicalPhysics<dim, 1, 4, adamantine::SolidLiquidPowder,
                                 dealii::MemorySpace::Host>
       mechanics(communicator, 1, geometry, boundary, properties, {});
-  mechanics.setup_dofs();
+  std::vector<std::shared_ptr<adamantine::BodyForce<dim>>> const body_forces;
+  mechanics.setup_dofs(body_forces);
   // Affine dilation has constant strain 0.001*t*I and stress
   // (dim*lambda+2*mu)*0.001*t*I, including at unconstrained interior DoFs.
   bool coarsened = false;
@@ -130,7 +135,8 @@ void displacement_patch(bool normal_component_only = false,
       if (refine && geometry.get_triangulation().n_global_levels() > 1)
         continue;
       adapt_displacement_patch(mechanics, properties,
-                               geometry.get_triangulation(), refine);
+                               geometry.get_triangulation(), refine,
+                               body_forces);
       coarsened = !refine;
     }
   }
@@ -192,7 +198,8 @@ void plastic_displacement_patch(bool adapt_mesh = false)
   adamantine::MechanicalPhysics<dim, 1, 4, adamantine::SolidLiquidPowder,
                                 dealii::MemorySpace::Host>
       mechanics(communicator, 1, geometry, boundary, properties, {});
-  mechanics.setup_dofs();
+  std::vector<std::shared_ptr<adamantine::BodyForce<dim>>> const body_forces;
+  mechanics.setup_dofs(body_forces);
   dealii::SymmetricTensor<2, dim> direction;
   direction[adamantine::axis<dim>::x][adamantine::axis<dim>::z] =
       1. / std::sqrt(2.);
@@ -262,7 +269,8 @@ void plastic_displacement_patch(bool adapt_mesh = false)
       if (refine && geometry.get_triangulation().n_global_levels() > 1)
         continue;
       adapt_displacement_patch(mechanics, properties,
-                               geometry.get_triangulation(), refine);
+                               geometry.get_triangulation(), refine,
+                               body_forces);
       coarsened = !refine;
     }
   }

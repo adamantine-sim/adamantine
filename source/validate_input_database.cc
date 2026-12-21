@@ -23,6 +23,13 @@ void validate_input_database(boost::property_tree::ptree &database)
   ASSERT_THROW(use_thermal_physics || use_mechanical_physics,
                "Both thermal and mechanical physics are disabled");
 
+  // Tree: body_forces
+  if (auto const body_forces = database.get_child_optional("body_forces"))
+  {
+    ASSERT_THROW(body_forces->get_optional<bool>("gravity").has_value(),
+                 "body_forces.gravity must be set to a boolean value.");
+  }
+
   // Tree: boundary
   // Read the boundary condition type and check for disallowed combinations.
   // Store if we use radiative or convective boundary so we can check later that
