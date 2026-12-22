@@ -384,7 +384,13 @@ void DataAssimilator::scatter_ensemble_members(
   {
     for (unsigned int b = 0; b < 2; ++b)
     {
-      dealii::LA::ReadWriteVector<double> rw_vector(block_sizes[b]);
+      // Non-root ranks contribute no entries, but their index sets must
+      // still have the same global size as the destination vector even though
+      // their range is empty.
+      dealii::IndexSet stored_elements(
+          augmented_state_ensemble[m].block(b).size());
+      stored_elements.add_range(0, block_sizes[b]);
+      dealii::LA::ReadWriteVector<double> rw_vector(stored_elements);
       unsigned int offset = b == 0 ? 0 : block_sizes[0];
       for (std::size_t i = 0; i < block_sizes[b]; ++i)
       {
