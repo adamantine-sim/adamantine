@@ -169,6 +169,9 @@ is the heat-source depth and $$r$$ is its radius.
 * **time\_step**: length of the time steps used for the simulation in seconds (required)
 * **mechanical\_time\_step\_factor**: Allow mechanical simulation time step to be a multiple of the thermal time step. The mechanical and thermal simulations are also synchronized at every output interval (default value: 1 <span style="color:green">since 1.2</span>)
 
+## body\_forces (optional, <span style="color:green">since 1.2</span>)
+* **gravity**: whether to add gravity during mechanical simulation (`true` or `false`) (required if `body_forces` is present)
+
 ## checkpoint (optional):
 * **time\_steps\_between\_checkpoint**: number of time steps after which checkpointing is performed (required)
 * **filename\_prefix**: prefix of the checkpoint files (required)
